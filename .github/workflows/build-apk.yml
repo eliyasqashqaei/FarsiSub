@@ -42,28 +42,17 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
       - name: Install Android SDK packages
         shell: bash
         run: |
           set -euo pipefail
-          yes | sdkmanager --licenses >/dev/null
-          sdkmanager "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
-
-      - name: Bootstrap Gradle wrapper if needed
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [[ ! -x ./gradlew || ! -f ./gradle/wrapper/gradle-wrapper.jar ]]; then
-            version="9.3.1"
-            mkdir -p "$RUNNER_TEMP/gradle-bootstrap"
-            curl --fail --location --retry 3 "https://services.gradle.org/distributions/gradle-${version}-bin.zip" --output "$RUNNER_TEMP/gradle-${version}-bin.zip"
-            unzip -q "$RUNNER_TEMP/gradle-${version}-bin.zip" -d "$RUNNER_TEMP/gradle-bootstrap"
-            "$RUNNER_TEMP/gradle-bootstrap/gradle-${version}/bin/gradle" wrapper --gradle-version "$version" --distribution-type bin
-            chmod +x ./gradlew
+          sdkmanager_path="$(find "$ANDROID_HOME/cmdline-tools" -type f -name sdkmanager | sort | tail -n 1)"
+          if [[ -z "$sdkmanager_path" ]]; then
+            echo "Android SDK command-line tools were not found."
+            exit 1
           fi
+          yes | "$sdkmanager_path" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
 
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
