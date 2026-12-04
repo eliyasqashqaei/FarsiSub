@@ -51,7 +51,9 @@ jobs:
             echo "Android SDK command-line tools were not found."
             exit 1
           fi
+          set +o pipefail
           yes | "$sdkmanager_path" --sdk_root="$ANDROID_HOME" --licenses >/dev/null
+          set -o pipefail
           "$sdkmanager_path" --sdk_root="$ANDROID_HOME" "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
 
       - name: Build debug APK
