@@ -1,0 +1,87 @@
+name: Build FarsiSub APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Extract FarsiSub source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          archive="$(find . -maxdepth 1 -type f -name '*.zip' -print -quit)"
+          if [[ -z "$archive" ]]; then
+            echo "No FarsiSub ZIP archive found in repository root."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/farsisub-source"
+          unzip -q "$archive" -d "$RUNNER_TEMP/farsisub-source"
+          project_dir="$(find "$RUNNER_TEMP/farsisub-source" -type f -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          if [[ -z "$project_dir" ]]; then
+            echo "settings.gradle.kts was not found inside the ZIP."
+            exit 1
+          fi
+          cp -a "$project_dir"/. .
+          test -f app/build.gradle.kts
+          test -f gradle/libs.versions.toml
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "platform-tools" "platforms;android-36" "platforms;android-36.1" "build-tools;36.0.0"
+
+      - name: Bootstrap Gradle wrapper if needed
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! -x ./gradlew || ! -f ./gradle/wrapper/gradle-wrapper.jar ]]; then
+            version="9.3.1"
+            mkdir -p "$RUNNER_TEMP/gradle-bootstrap"
+            curl --fail --location --retry 3 "https://services.gradle.org/distributions/gradle-${version}-bin.zip" --output "$RUNNER_TEMP/gradle-${version}-bin.zip"
+            unzip -q "$RUNNER_TEMP/gradle-${version}-bin.zip" -d "$RUNNER_TEMP/gradle-bootstrap"
+            "$RUNNER_TEMP/gradle-bootstrap/gradle-${version}/bin/gradle" wrapper --gradle-version "$version" --distribution-type bin
+            chmod +x ./gradlew
+          fi
+
+      - name: Build debug APK
+        run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
+
+      - name: Verify APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$apk"
+          unzip -t "$apk" >/dev/null
+          "$ANDROID_HOME/build-tools/36.0.0/aapt" dump badging "$apk" | grep -m1 '^package:'
+          sha256sum "$apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: FarsiSub-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
