@@ -77,6 +77,12 @@ jobs:
           test -x ./gradlew
           test -s ./gradle/wrapper/gradle-wrapper.jar
 
+      - name: Generate debug keystore
+        run: |
+          keytool -genkeypair -alias androiddebugkey -keypass android -storepass android \
+            -keystore debug.keystore -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=US"
+
       - name: Build debug APK
         run: ./gradlew :app:assembleDebug --stacktrace --no-daemon
 
