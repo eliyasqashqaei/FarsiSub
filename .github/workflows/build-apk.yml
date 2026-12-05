@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -103,3 +103,15 @@ jobs:
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
+
+      - name: Publish APK to Release
+        run: |
+          if gh release view v1.0.0 >/dev/null 2>&1; then
+            gh release upload v1.0.0 app/build/outputs/apk/debug/app-debug.apk --clobber
+          else
+            gh release create v1.0.0 app/build/outputs/apk/debug/app-debug.apk \
+              --title "FarsiSub v1.0.0 — APK" \
+              --notes "APK دیباگ FarsiSub (com.aistudio.farsisub.qmxkvr) — compileSdk 36، versionName 1.0. ساخته‌شده با GitHub Actions."
+          fi
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
