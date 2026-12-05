@@ -27,11 +27,12 @@ jobs:
           fi
           mkdir -p "$RUNNER_TEMP/farsisub-source"
           unzip -q "$archive" -d "$RUNNER_TEMP/farsisub-source"
-          project_dir="$(find "$RUNNER_TEMP/farsisub-source" -type f -name settings.gradle.kts -printf '%h\\n' | head -n 1)"
-          if [[ -z "$project_dir" ]]; then
+          settings_file="$(find "$RUNNER_TEMP/farsisub-source" -type f -name settings.gradle.kts | head -n 1)"
+          if [[ -z "$settings_file" ]]; then
             echo "settings.gradle.kts was not found inside the ZIP."
             exit 1
           fi
+          project_dir="$(dirname "$settings_file")"
           cp -a "$project_dir"/. .
           test -f app/build.gradle.kts
           test -f gradle/libs.versions.toml
@@ -62,7 +63,7 @@ jobs:
         run: |
           set -euo pipefail
           if [[ ! -x ./gradlew || ! -f ./gradle/wrapper/gradle-wrapper.jar ]]; then
-            version="$(sed -n 's/^distributionUrl=.*gradle-\\([0-9.]*\\)-bin.zip$/\\1/p' gradle/wrapper/gradle-wrapper.properties)"
+            version="$(sed -n 's/^distributionUrl=.*gradle-\([0-9.]*\)-bin.zip$/\1/p' gradle/wrapper/gradle-wrapper.properties)"
             if [[ -z "$version" ]]; then
               echo "Could not read Gradle version from gradle-wrapper.properties."
               exit 1
